@@ -1,252 +1,457 @@
 import { useState, useRef, useEffect } from "react";
-import { motion } from "framer-motion";
-import {
-  Send,
-  Bot,
-  User,
-  Loader2,
-  MessageSquare,
-  Plus,
-} from "lucide-react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { Send, Bot, MessageSquare, Plus, Trash2, X, RotateCcw, Sparkles } from "lucide-react";
 import { getChatbotAnswer } from "../../services/chatbotService";
-import bgImage from "../../assets/screens/1.jpg";
-import ScrollToTop from "../Common/ScrollToTop.jsx";
+import PageShell from "../Common/PageShell";
+import { CARD } from "../Common/tones";
+import MessageContent from "./MessageContent";
 
-export default function Chatbot() {
-  const initialMessage = {
-    role: "bot",
-    content: "Hello! I'm your cybersecurity assistant. How can I help you today?",
-    timestamp: new Date(),
-  };
+const STORAGE_SESSIONS = "chat_sessions";
+const STORAGE_ACTIVE = "active_chat_id";
 
-  /* ================= Load Chats ================= */
-  const [chatSessions, setChatSessions] = useState(() => {
-    const saved = localStorage.getItem("chat_sessions");
-    return saved ? JSON.parse(saved) : [];
-  });
+const WELCOME = "Hello! I'm your cybersecurity assistant. How can I help you today?";
 
-  const [activeChatId, setActiveChatId] = useState(() => {
-    return localStorage.getItem("active_chat_id");
-  });
+const SUGGESTIONS = [
+  "How can I spot a phishing email?",
+  "What makes a password strong?",
+  "What is ransomware and how do I avoid it?",
+  "How do I secure my home Wi-Fi?",
+];
 
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const messagesEndRef = useRef(null);
+const now = () => new Date().toISOString();
 
-  /* ================= Active Chat ================= */
-  const activeChat = chatSessions.find(
-    (chat) => chat.id === activeChatId
-  );
+const newChat = () => ({
+  id: `${Date.now()}`,
+  title: "New chat",
+  messages: [{ role: "bot", content: WELCOME, timestamp: now() }],
+  createdAt: now(),
+});
 
-  const messages = activeChat?.messages || [];
+const loadSessions = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_SESSIONS));
+    if (Array.isArray(saved) && saved.length) return saved;
+  } catch {
+    /* corrupted storage: start fresh */
+  }
+  return [newChat()];
+};
 
-  /* ================= Auto Scroll ================= */
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+const isUntitled = (title) => /^new chat$/i.test(title || "");
+const makeTitle = (text) => (text.length > 40 ? `${text.slice(0, 40).trim()}…` : text);
+const hasUserMessages = (chat) => chat.messages.some((m) => m.role === "user");
 
-  /* ================= Save ================= */
-  useEffect(() => {
-    localStorage.setItem("chat_sessions", JSON.stringify(chatSessions));
-    localStorage.setItem("active_chat_id", activeChatId || "");
-  }, [chatSessions, activeChatId]);
+const formatTime = (date) =>
+  new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-  /* ================= New Chat ================= */
-  const handleNewChat = () => {
-    const newChat = {
-      id: Date.now().toString(),
-      title: "New Chat",
-      messages: [initialMessage],
-      createdAt: new Date(),
-    };
-
-    setChatSessions((prev) => [newChat, ...prev]);
-    setActiveChatId(newChat.id);
-  };
-
-  /* ================= Send ================= */
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || loading || !activeChat) return;
-
-    const userMessage = {
-      role: "user",
-      content: input.trim(),
-      timestamp: new Date(),
-    };
-
-    setInput("");
-    setLoading(true);
-
-    updateChatMessages([...messages, userMessage]);
-
-    try {
-      const response = await getChatbotAnswer(userMessage.content);
-
-      const botMessage = {
-        role: "bot",
-        content:
-          response.data?.answer ||
-          response.data?.message ||
-          "I couldn't process your request.",
-        timestamp: new Date(),
-      };
-
-      updateChatMessages([...messages, userMessage, botMessage], true);
-    } catch (err) {
-      updateChatMessages(
-        [
-          ...messages,
-          userMessage,
-          {
-            role: "bot",
-            content: "Something went wrong. Please try again.",
-            timestamp: new Date(),
-            isError: true,
-          },
-        ],
-        true
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /* ================= Update Chat ================= */
-  const updateChatMessages = (newMessages, updateTitle = false) => {
-    setChatSessions((prev) =>
-      prev.map((chat) =>
-        chat.id === activeChatId
-          ? {
-              ...chat,
-              messages: newMessages,
-              title:
-                updateTitle && chat.title === "New Chat"
-                  ? newMessages.find((m) => m.role === "user")?.content.slice(0, 20) + "..."
-                  : chat.title,
-            }
-          : chat
-      )
-    );
-  };
-
-  const formatTime = (date) =>
-    new Date(date).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-  /* ================= Auto Create First Chat ================= */
-  useEffect(() => {
-    if (chatSessions.length === 0) {
-      handleNewChat();
-    }
-  }, []);
-
+function ChatList({ sessions, activeId, onSelect, onDelete, onNew }) {
   return (
-    <div
-      className="min-h-screen bg-cover bg-center bg-fixed relative flex"
-      style={{ backgroundImage: `url(${bgImage})` }}
-    >
-      {/* Overlay */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <>
+      <button
+        type="button"
+        onClick={onNew}
+        className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-md font-semibold bg-brand-600 hover:bg-brand-500 transition"
+      >
+        <Plus className="w-4 h-4" aria-hidden="true" />
+        New chat
+      </button>
 
-      {/* ================= Sidebar ================= */}
-      <div className="relative z-10 w-72 bg-black/60 border-r border-white/10 p-4 hidden md:flex flex-col">
-        <button
-          onClick={handleNewChat}
-          className="flex items-center gap-2 mb-4 px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white font-semibold"
-        >
-          <Plus size={18} /> New Chat
-        </button>
-
-        <div className="flex-1 overflow-y-auto space-y-2">
-          {chatSessions.map((chat) => (
-            <button
-              key={chat.id}
-              onClick={() => setActiveChatId(chat.id)}
-              className={`w-full text-left px-4 py-3 rounded-xl text-sm truncate ${
-                chat.id === activeChatId
-                  ? "bg-cyan-500/20 text-white"
-                  : "text-gray-300 hover:bg-white/10"
-              }`}
-            >
-              {chat.title}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ================= Chat ================= */}
-      <div className="relative z-10 flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-4xl h-[90vh] bg-white/10 backdrop-blur-xl rounded-3xl flex flex-col border border-white/20">
-          {/* Header */}
-          <div className="p-6 border-b border-white/20 flex items-center gap-3">
-            <Bot className="text-cyan-400" />
-            <h1 className="text-xl font-bold text-white">
-              Cybersecurity Assistant
-            </h1>
-          </div>
-
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
-            {messages.map((msg, i) => (
-              <div
-                key={i}
-                className={`flex gap-3 ${
-                  msg.role === "user" ? "justify-end" : "justify-start"
+      <p className="mt-6 mb-2 px-1 text-xs uppercase tracking-wider text-white/40">Recent chats</p>
+      <ul className="flex-1 overflow-y-auto space-y-1 -mx-1 px-1">
+        {sessions.map((chat) => {
+          const active = chat.id === activeId;
+          const last = chat.messages[chat.messages.length - 1];
+          return (
+            <li key={chat.id} className="group relative">
+              <button
+                type="button"
+                onClick={() => onSelect(chat.id)}
+                aria-current={active ? "true" : undefined}
+                className={`w-full flex items-start gap-3 pl-3 pr-10 py-2.5 rounded-md text-left transition ${
+                  active
+                    ? "bg-brand-500/15 ring-1 ring-brand-400/40 text-white"
+                    : "text-white/70 hover:bg-white/5 hover:text-white"
                 }`}
               >
-                {msg.role === "bot" && <Bot className="text-cyan-400" />}
-                <div
-                  className={`max-w-[70%] p-4 rounded-2xl ${
-                    msg.role === "user"
-                      ? "bg-cyan-500 text-white"
-                      : msg.isError
-                      ? "bg-red-500/20 text-red-200"
-                      : "bg-gray-800 text-gray-100"
-                  }`}
-                >
-                  {msg.content}
-                  <div className="text-xs opacity-60 mt-1">
-                    {formatTime(msg.timestamp)}
-                  </div>
-                </div>
-                {msg.role === "user" && <User className="text-white" />}
-              </div>
-            ))}
+                <MessageSquare
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${active ? "text-brand-300" : "text-white/40"}`}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm truncate">{chat.title}</span>
+                  {last?.timestamp && (
+                    <span className="block text-xs text-white/40">{formatTime(last.timestamp)}</span>
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(chat)}
+                aria-label={`Delete chat "${chat.title}"`}
+                title="Delete chat"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-white/40 opacity-70 group-hover:opacity-100 focus:opacity-100 hover:text-red-300 hover:bg-red-500/10 transition"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
 
-            {loading && (
-              <div className="flex gap-2 text-cyan-400">
-                <Loader2 className="animate-spin" />
-                Thinking...
+export default function Chatbot() {
+  const [sessions, setSessions] = useState(loadSessions);
+  const [activeId, setActiveId] = useState(() => localStorage.getItem(STORAGE_ACTIVE));
+  const [input, setInput] = useState("");
+  const [pendingChatId, setPendingChatId] = useState(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const scrollRef = useRef(null);
+  const inputRef = useRef(null);
+
+  // Fall back to the newest chat if the saved id no longer exists.
+  const activeChat = sessions.find((c) => c.id === activeId) ?? sessions[0] ?? null;
+  const messages = activeChat?.messages ?? [];
+  const loading = pendingChatId !== null;
+  const typing = Boolean(activeChat) && pendingChatId === activeChat.id;
+  const showSuggestions = Boolean(activeChat) && !hasUserMessages(activeChat) && !typing;
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_SESSIONS, JSON.stringify(sessions));
+    localStorage.setItem(STORAGE_ACTIVE, activeChat?.id || "");
+  }, [sessions, activeChat?.id]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [messages.length, typing, activeChat?.id]);
+
+  // Grow the composer with its content, up to a limit.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e) => e.key === "Escape" && setDrawerOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  const updateChat = (id, fn) => setSessions((prev) => prev.map((c) => (c.id === id ? fn(c) : c)));
+
+  const selectChat = (id) => {
+    setActiveId(id);
+    setDrawerOpen(false);
+  };
+
+  const startNewChat = () => {
+    // Reuse an untouched chat instead of piling up empty ones.
+    const empty = sessions.find((c) => !hasUserMessages(c));
+    if (empty) {
+      setActiveId(empty.id);
+    } else {
+      const chat = newChat();
+      setSessions((prev) => [chat, ...prev]);
+      setActiveId(chat.id);
+    }
+    setDrawerOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const deleteChat = (chat) => {
+    if (hasUserMessages(chat) && !window.confirm(`Delete "${chat.title}"? This can't be undone.`)) return;
+    setSessions((prev) => prev.filter((c) => c.id !== chat.id));
+    if (activeChat?.id === chat.id) setActiveId(null);
+  };
+
+  const sendMessage = async (raw, { retry = false } = {}) => {
+    const text = raw.trim();
+    if (!text || loading) return;
+
+    let chatId = activeChat?.id;
+    if (!chatId) {
+      const chat = newChat();
+      setSessions((prev) => [chat, ...prev]);
+      setActiveId(chat.id);
+      chatId = chat.id;
+    }
+
+    if (!retry) setInput("");
+    setPendingChatId(chatId);
+    updateChat(chatId, (c) => ({
+      ...c,
+      title: isUntitled(c.title) ? makeTitle(text) : c.title,
+      messages: retry
+        ? c.messages.filter((m) => !m.isError)
+        : [...c.messages, { role: "user", content: text, timestamp: now() }],
+    }));
+
+    try {
+      const response = await getChatbotAnswer(text);
+      const reply = response.data?.response || "I couldn't process your request.";
+      // Replies go to the chat they were asked in, even if the user switched chats meanwhile.
+      updateChat(chatId, (c) => ({
+        ...c,
+        messages: [...c.messages, { role: "bot", content: reply, timestamp: now() }],
+      }));
+    } catch {
+      updateChat(chatId, (c) => ({
+        ...c,
+        messages: [
+          ...c.messages,
+          {
+            role: "bot",
+            content: "I couldn't reach the assistant just now. Check your connection and try again.",
+            isError: true,
+            retryText: text,
+            timestamp: now(),
+          },
+        ],
+      }));
+    } finally {
+      setPendingChatId(null);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    sendMessage(input);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      sendMessage(input);
+    }
+  };
+
+  const listProps = {
+    sessions,
+    activeId: activeChat?.id,
+    onSelect: selectChat,
+    onDelete: deleteChat,
+    onNew: startNewChat,
+  };
+
+  return (
+    <PageShell>
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 pt-4 pb-4 h-[calc(100dvh-68px)] flex gap-4">
+        {/* ===== Sidebar (tablet & desktop) ===== */}
+        <aside className={`${CARD} hidden md:flex w-72 shrink-0 flex-col p-4`} aria-label="Chats">
+          <ChatList {...listProps} />
+        </aside>
+
+        {/* ===== Chat ===== */}
+        <section className={`${CARD} flex-1 min-w-0 flex flex-col overflow-hidden`}>
+          <header className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-md bg-brand-600 flex items-center justify-center">
+                <Bot className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="font-display font-semibold text-base sm:text-lg tracking-tight leading-tight">Cybersecurity Assistant</h1>
+                <p className="text-xs text-white/50 truncate">
+                  Ask about phishing, malware, passwords and more
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2 md:hidden">
+              <button
+                type="button"
+                onClick={startNewChat}
+                aria-label="New chat"
+                className="p-2.5 rounded-md bg-white/5 border border-white/10 text-white/80 hover:bg-white/10"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Show chats"
+                className="p-2.5 rounded-md bg-white/5 border border-white/10 text-white/80 hover:bg-white/10"
+              >
+                <MessageSquare className="w-5 h-5" />
+              </button>
+            </div>
+          </header>
+
+          {/* Messages */}
+          <div
+            ref={scrollRef}
+            role="log"
+            aria-live="polite"
+            className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 space-y-5"
+          >
+            {!activeChat && (
+              <div className="h-full flex flex-col items-center justify-center text-center text-white/60">
+                <MessageSquare className="w-10 h-10 text-brand-300 mb-3" aria-hidden="true" />
+                <p>No chats yet. Ask a question below to start one.</p>
               </div>
             )}
-            <div ref={messagesEndRef} />
+
+            {messages.map((msg, i) => {
+              const fromUser = msg.role === "user";
+              return (
+                <motion.div
+                  key={`${activeChat.id}-${i}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`flex gap-3 ${fromUser ? "justify-end" : "justify-start"}`}
+                >
+                  {!fromUser && (
+                    <div className="w-8 h-8 shrink-0 rounded-lg bg-brand-500/15 border border-brand-500/30 text-brand-300 flex items-center justify-center">
+                      <Bot className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className={`max-w-[85%] sm:max-w-[75%] flex flex-col ${fromUser ? "items-end" : "items-start"}`}>
+                    <div
+                      className={`px-4 py-3 rounded-lg text-sm sm:text-[0.95rem] ${
+                        fromUser
+                          ? "bg-brand-600 text-white rounded-tr-md whitespace-pre-wrap break-words"
+                          : msg.isError
+                          ? "bg-red-500/10 border border-red-500/40 text-red-100 rounded-tl-md"
+                          : "bg-ink-800 border border-white/10 text-white/90 rounded-tl-md"
+                      }`}
+                    >
+                      {fromUser ? msg.content : <MessageContent text={msg.content} />}
+                      {msg.isError && msg.retryText && (
+                        <button
+                          type="button"
+                          onClick={() => sendMessage(msg.retryText, { retry: true })}
+                          disabled={loading}
+                          className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-400/40 text-xs font-semibold text-red-100 hover:bg-red-500/20 disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                          Try again
+                        </button>
+                      )}
+                    </div>
+                    {msg.timestamp && (
+                      <time dateTime={msg.timestamp} className="text-[11px] text-white/35 mt-1 px-1">
+                        {formatTime(msg.timestamp)}
+                      </time>
+                    )}
+                  </div>
+                </motion.div>
+              );
+            })}
+
+            {showSuggestions && (
+              <div className="pl-11">
+                <p className="flex items-center gap-1.5 text-xs text-white/45 mb-2">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  Try asking
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {SUGGESTIONS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => sendMessage(q)}
+                      disabled={loading}
+                      className="text-left px-3.5 py-2.5 rounded-md border border-white/10 bg-white/5 text-sm text-white/80 hover:border-brand-500/50 hover:bg-brand-500/10 hover:text-white transition disabled:opacity-50"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {typing && (
+              <div className="flex gap-3" aria-label="Assistant is typing">
+                <div className="w-8 h-8 shrink-0 rounded-lg bg-brand-500/15 border border-brand-500/30 text-brand-300 flex items-center justify-center">
+                  <Bot className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="px-4 py-3.5 rounded-lg rounded-tl-md bg-ink-800 border border-white/10 flex gap-1.5">
+                  {[0, 150, 300].map((delay) => (
+                    <span
+                      key={delay}
+                      className="w-2 h-2 rounded-full bg-brand-300/80 animate-bounce"
+                      style={{ animationDelay: `${delay}ms` }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Input */}
-          <form onSubmit={handleSend} className="p-6 border-t border-white/20">
-            <div className="flex gap-3">
-              <input
+          {/* Composer */}
+          <form onSubmit={handleSubmit} className="border-t border-white/10 p-3 sm:p-4">
+            <div className="flex items-end gap-2 rounded-lg bg-ink-950 border border-white/15 focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-400/30 transition p-2">
+              <label htmlFor="chat-input" className="sr-only">
+                Message the assistant
+              </label>
+              <textarea
+                id="chat-input"
+                ref={inputRef}
+                rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                className="flex-1 rounded-xl bg-gray-800 px-4 py-3 text-white"
-                placeholder="Ask me about cybersecurity..."
+                onKeyDown={handleKeyDown}
+                placeholder="Ask me about cybersecurity…"
+                className="flex-1 resize-none bg-transparent px-2 py-2 text-white placeholder-white/35 focus:outline-none max-h-40"
               />
               <button
                 type="submit"
-                disabled={loading}
-                className="px-6 py-3 rounded-xl bg-cyan-500 text-white"
+                disabled={loading || !input.trim()}
+                aria-label="Send message"
+                className="shrink-0 p-3 rounded-md text-white bg-brand-600 hover:bg-brand-500 disabled:opacity-40 disabled:cursor-not-allowed transition"
               >
-                <Send />
+                <Send className="w-5 h-5" />
               </button>
             </div>
+            <p className="mt-2 px-1 text-[11px] text-white/35 flex flex-wrap justify-between gap-x-4 gap-y-1">
+              <span>The assistant can make mistakes. Don&apos;t share passwords or personal data.</span>
+              <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line</span>
+            </p>
           </form>
-        </div>
+        </section>
       </div>
 
-      <ScrollToTop />
-    </div>
+      {/* ===== Chats drawer (mobile) — portalled so it sits above the fixed navbar ===== */}
+      {createPortal(
+      <AnimatePresence>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-[10000] md:hidden text-white" role="dialog" aria-modal="true" aria-label="Chats">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/70"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <motion.div
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ type: "tween", duration: 0.25 }}
+              className="absolute inset-y-0 left-0 w-[85vw] max-w-xs bg-[#071018] border-r border-brand-500/20 p-4 flex flex-col"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-display font-semibold text-lg">Chats</h2>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close chats"
+                  className="p-2 rounded-lg text-white/70 hover:bg-white/10"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <ChatList {...listProps} />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>,
+        document.body
+      )}
+    </PageShell>
   );
 }

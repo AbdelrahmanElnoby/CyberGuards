@@ -1,9 +1,10 @@
 export const API_BASE_URLS = {
   URL_DETECTOR: "https://url-detector.skysoft-erb.com",
   AUTH: "https://authtest.skysoft-erb.com",
-  CHATBOT: "https://chatbot-api.skysoft-erb.com",
+  CHATBOT: "https://chatbot.skysoft-erb.com/api/chat",
   SPAM_DETECTOR: "https://spam-detector.skysoft-erb.com",
   PASSWORD_CHECKER: "https://password-checker.skysoft-erb.com",
+  FACE_DETECTOR: "https://face-detector.skysoft-erb.com",
 };
 
 export const API_ENDPOINTS = {
@@ -21,8 +22,11 @@ export const API_ENDPOINTS = {
   SPAM_SCAN: `${API_BASE_URLS.SPAM_DETECTOR}/scan`,
 
   // Chatbot
-  CHATBOT_ANSWER: `${API_BASE_URLS.CHATBOT}/api/chatbot/answer`,
+  CHATBOT_ANSWER: "https://chatbot.skysoft-erb.com/api/chat",
 
   // Password Checker
   PASSWORD_CHECK: `${API_BASE_URLS.PASSWORD_CHECKER}/predict`,
+
+  // Face Detector (real / fake faces)
+  FACE_PREDICT: `${API_BASE_URLS.FACE_DETECTOR}/predict`,
 };

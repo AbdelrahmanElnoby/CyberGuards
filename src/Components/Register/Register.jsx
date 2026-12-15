@@ -1,8 +1,11 @@
 import { useState } from "react";
 import axios from "axios";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { User, Mail, Lock, LockKeyhole } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import bgImage from "../../assets/screens/1.jpg";
+import { API_ENDPOINTS } from "../../config/api";
+import AuthLayout from "../Common/AuthLayout";
+import { Alert, SubmitButton, TextField } from "../Common/ui";
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -17,49 +20,44 @@ export default function Register() {
   const [successMsg, setSuccessMsg] = useState("");
 
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
+  const redirectTo = location.state?.from || "/";
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
+
+  // Only complain about the confirmation once the user has started typing it.
+  const mismatch =
+    formData.confirmPassword.length > 0 && formData.password !== formData.confirmPassword;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
     setSuccessMsg("");
 
-    // Frontend validation
     if (formData.password !== formData.confirmPassword) {
-      setErrorMsg("❌ Passwords do not match!");
+      setErrorMsg("The two passwords don't match.");
       return;
     }
 
     setLoading(true);
 
     try {
-      const registerResponse = await axios.post(
-        "https://authtest.skysoft-erb.com/api/auth/register",
-        {
-          username: formData.username,
-          email: formData.email,
-          password: formData.password,
-        }
-      );
+      const registerResponse = await axios.post(API_ENDPOINTS.AUTH_REGISTER, {
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+      });
 
-      console.log("Register Response:", registerResponse.data);
-
-      setSuccessMsg("✅ Registration successful!");
+      setSuccessMsg("Account created. Signing you in…");
 
       const userData = {
         id: registerResponse.data.id || registerResponse.data.user?.id,
-        email:
-          registerResponse.data.email ||
-          registerResponse.data.user?.email ||
-          formData.email,
+        email: registerResponse.data.email || registerResponse.data.user?.email || formData.email,
         username:
-          registerResponse.data.username ||
-          registerResponse.data.user?.username ||
-          formData.username,
+          registerResponse.data.username || registerResponse.data.user?.username || formData.username,
       };
 
       if (registerResponse.data.token) {
@@ -73,9 +71,7 @@ export default function Register() {
       const token = localStorage.getItem("token");
       login(token, userData);
 
-      setTimeout(() => {
-        navigate("/");
-      }, 1500);
+      setTimeout(() => navigate(redirectTo, { replace: true }), 900);
     } catch (error) {
       console.error("Registration Error:", error);
 
@@ -86,17 +82,15 @@ export default function Register() {
         error.response?.data?.errors?.[0];
 
       if (!error.response) {
-        setErrorMsg("❌ Network error: check your internet or server.");
-      } else if (error.response.status === 400) {
-        setErrorMsg(`❌ Bad Request: ${apiError || "Invalid data"}`);
+        setErrorMsg("Couldn't reach the sign-up service. Check your connection and try again.");
       } else if (error.response.status === 409) {
-        setErrorMsg("❌ User already exists");
-      } else if (error.response.status === 422) {
-        setErrorMsg(`❌ Validation error: ${apiError || "Check inputs"}`);
+        setErrorMsg("An account with this email or username already exists. Try signing in.");
+      } else if (error.response.status === 400 || error.response.status === 422) {
+        setErrorMsg(apiError ? String(apiError) : "Some details look invalid. Check the form and try again.");
       } else if (error.response.status >= 500) {
-        setErrorMsg("❌ Server error, try again later");
+        setErrorMsg("The server ran into a problem. Please try again in a moment.");
       } else {
-        setErrorMsg(`❌ ${apiError || "Registration failed!"}`);
+        setErrorMsg(apiError ? String(apiError) : "Registration failed. Please try again.");
       }
     } finally {
       setLoading(false);
@@ -104,93 +98,84 @@ export default function Register() {
   };
 
   return (
-    <div
-      className="min-h-screen bg-cover bg-center relative flex items-center justify-center p-6"
-      style={{ backgroundImage: `url(${bgImage})` }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-black/70 via-blue-900/40 to-black/70 backdrop-blur-sm"></div>
-
-      <div className="relative z-10 bg-white/10 backdrop-blur-xl shadow-2xl rounded-3xl p-8 w-full max-w-md border border-white/20">
-        <h2 className="text-3xl font-extrabold text-center text-white mb-6 tracking-wide">
-          Create Your Account
-        </h2>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <input
-            type="text"
-            name="username"
-            placeholder="Enter your username"
-            value={formData.username}
-            onChange={handleChange}
-            required
-            className="w-full px-4 py-2 bg-white/20 text-white placeholder-gray-300 border border-white/30 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none transition"
-          />
-
-          <input
-            type="email"
-            name="email"
-            placeholder="Enter your email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            className="w-full px-4 py-2 bg-white/20 text-white placeholder-gray-300 border border-white/30 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none transition"
-          />
-
-          <input
-            type="password"
-            name="password"
-            placeholder="Enter your password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            className="w-full px-4 py-2 bg-white/20 text-white placeholder-gray-300 border border-white/30 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none transition"
-          />
-
-          <input
-            type="password"
-            name="confirmPassword"
-            placeholder="Confirm your password"
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            required
-            className="w-full px-4 py-2 bg-white/20 text-white placeholder-gray-300 border border-white/30 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none transition"
-          />
-
-          <button
-            type="submit"
-            disabled={loading}
-            className={`w-full py-2.5 text-lg font-semibold rounded-lg transition-all duration-300 ${
-              loading
-                ? "bg-blue-400/60 text-white cursor-not-allowed"
-                : "bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg"
-            }`}
-          >
-            {loading ? "Registering..." : "Register"}
-          </button>
-
-          {errorMsg && (
-            <p className="text-red-400 text-sm text-center mt-2">
-              {errorMsg}
-            </p>
-          )}
-
-          {successMsg && (
-            <p className="text-green-400 text-sm text-center mt-2">
-              {successMsg}
-            </p>
-          )}
-        </form>
-
-        <p className="text-sm text-center mt-6 text-gray-300">
+    <AuthLayout
+      title="Create your account"
+      subtitle="It takes less than a minute."
+      navProps={{ showRegister: false }}
+      footer={
+        <>
           Already have an account?{" "}
           <Link
             to="/login"
-            className="text-blue-400 font-semibold hover:underline"
+            state={location.state}
+            className="text-brand-300 font-semibold hover:text-brand-200 underline-offset-4 hover:underline"
           >
-            Log in
+            Sign in
           </Link>
-        </p>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <TextField
+          id="register-username"
+          name="username"
+          label="Username"
+          icon={User}
+          placeholder="e.g. alex.cyber"
+          autoComplete="username"
+          value={formData.username}
+          onChange={handleChange}
+          required
+        />
+
+        <TextField
+          id="register-email"
+          name="email"
+          type="email"
+          label="Email"
+          icon={Mail}
+          placeholder="you@company.com"
+          autoComplete="email"
+          value={formData.email}
+          onChange={handleChange}
+          required
+        />
+
+        <TextField
+          id="register-password"
+          name="password"
+          type="password"
+          label="Password"
+          hint="Use 8+ characters with a mix of letters, numbers and symbols."
+          icon={Lock}
+          placeholder="Create a password"
+          autoComplete="new-password"
+          value={formData.password}
+          onChange={handleChange}
+          required
+        />
+
+        <TextField
+          id="register-confirm"
+          name="confirmPassword"
+          type="password"
+          label="Confirm password"
+          icon={LockKeyhole}
+          placeholder="Type it again"
+          autoComplete="new-password"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          error={mismatch ? "Passwords don't match yet." : undefined}
+          required
+        />
+
+        {errorMsg && <Alert title="Couldn't create your account">{errorMsg}</Alert>}
+        {successMsg && <Alert tone="safe">{successMsg}</Alert>}
+
+        <SubmitButton loading={loading} disabled={mismatch} loadingText="Creating account…" className="w-full">
+          Create account
+        </SubmitButton>
+      </form>
+    </AuthLayout>
   );
 }

@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from 'react'
+import { useLocation } from 'react-router-dom'
 import Navbar from '../Navbar/Navbar.jsx'
 import Home from '../Home/Home.jsx'
 import Services from '../Services/Services.jsx'
 import Technology from '../Technology/Technology.jsx'
 import About from '../About/About.jsx'
 import Features from '../Features/Features.jsx'
-import bgImage from '../../assets/screens/1.jpg'
 import UseCases from '../UseCases/UseCases.jsx'
 import Demo from '../Demo/Demo.jsx'
 import Contact from '../Contact/Contact.jsx'
@@ -13,9 +13,29 @@ import ScrollToTop from '../Common/ScrollToTop.jsx'
 
 
 export default function Layout() {
+  const location = useLocation()
   const [activeSection, setActiveSection] = useState('home')
   const [scrollProgress, setScrollProgress] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
+  // Which check is open in the scanner. Lives here so the hero can pick one and jump to it.
+  const [scanModel, setScanModel] = useState('url')
+
+  const startScan = useCallback((modelId) => {
+    if (modelId) setScanModel(modelId)
+    document.getElementById('scan')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
+  useEffect(() => {
+    if (!location.hash) return
+
+    // "#demo" was this section's old name; keep old links working.
+    const id = location.hash.slice(1) === 'demo' ? 'scan' : location.hash.slice(1)
+    const timer = setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 150)
+
+    return () => clearTimeout(timer)
+  }, [location.pathname, location.hash])
 
   // Throttle function for better performance
   const throttle = useCallback((func, wait) => {
@@ -64,16 +84,12 @@ export default function Layout() {
 
   return (
     <div
-      className="min-h-screen bg-cover bg-center bg-fixed relative scroll-smooth overflow-x-hidden"
-      style={{ backgroundImage: `url(${bgImage})` }}
+      className="min-h-screen relative scroll-smooth overflow-x-hidden bg-ink-950"
     >
-      {/* Dark overlay for better text visibility */}
-      <div className="absolute inset-0 bg-black/50"></div>
-
       {/* Scroll Progress Indicator */}
-      <div className="fixed top-0 left-0 right-0 h-1 bg-black/30 z-[100]">
+      <div className="fixed top-0 left-0 right-0 h-0.5 z-[100]">
         <div
-          className="h-full bg-gradient-to-r from-cyan-500 via-blue-500 to-cyan-500 transition-all duration-150 ease-out"
+          className="h-full bg-brand-400 transition-all duration-150 ease-out"
           style={{ width: `${scrollProgress}%` }}
         />
       </div>
@@ -84,15 +100,16 @@ export default function Layout() {
         <Navbar activeSection={activeSection} isScrolling={isScrolling} />
 
         {/* Sections stack one after another */}
-        <main className="pt-24 scroll-snap-container"> 
-          {/* pt-24 ensures content starts below fixed navbar */}
-          <Home />
+        <main className="pt-[68px]">
+          {/* top padding keeps content below the fixed navbar */}
+          <Home onStartScan={startScan} />
           <Services />
           <About />
           <Technology />
           <Features />
           <UseCases />
-          <Demo />
+          {/* The scanner sits just before Contact; the hero's picker and buttons jump straight to it. */}
+          <Demo activeId={scanModel} onSelect={setScanModel} />
           <Contact />
         </main>
       </div>

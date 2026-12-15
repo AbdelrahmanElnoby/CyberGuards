@@ -1,39 +1,36 @@
 // src/Components/Common/SectionWrapper.jsx
-import { motion } from "framer-motion";
+import { LABEL } from "./tones";
 
-export default function SectionWrapper({ id, title, children, className = "" }) {
+/**
+ * A landing-page section: hairline on top, left-aligned header (numbered eyebrow,
+ * display title, optional lead paragraph on the right), then the section body.
+ */
+export default function SectionWrapper({ id, index, eyebrow, title, lead, children, className = "" }) {
   return (
-    <section
-      id={id}
-      className={`relative min-h-screen flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 py-16 sm:py-20 lg:py-24 text-white text-center overflow-hidden scroll-snap-section ${className}`}
-      style={{
-        backgroundImage: "url('/your-background.jpg')", // 🖼️ replace with your image path
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
-    >
-      {/* 🔮 Semi-transparent gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-gray-900/70 to-black/90 z-0" />
+    <section id={id} className={`relative border-t border-white/10 text-white ${className}`}>
+      <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-12 sm:pt-16 pb-16 sm:pb-20">
+        {title && (
+          <header className="grid grid-cols-1 md:grid-cols-12 gap-x-10 gap-y-5 mb-10 sm:mb-12">
+            <div className="md:col-span-7">
+              {eyebrow && (
+                <p className={`${LABEL} mb-4`}>
+                  {index && <span className="text-brand-400">{index}</span>}
+                  {index && <span aria-hidden="true"> / </span>}
+                  {eyebrow}
+                </p>
+              )}
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight leading-[1.05]">
+                {title}
+              </h2>
+            </div>
+            {lead && (
+              <p className="md:col-span-5 md:pt-9 text-white/65 text-base sm:text-lg leading-relaxed">{lead}</p>
+            )}
+          </header>
+        )}
 
-      {title && (
-        <motion.h2
-          initial={{ opacity: 0, y: -30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-100px" }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="relative z-10 text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-8 sm:mb-12 text-cyan-400 drop-shadow-[0_0_10px_rgba(6,182,212,0.6)]"
-        >
-          {title}
-        </motion.h2>
-      )}
-
-      <div className="relative z-10 w-full max-w-7xl mx-auto flex flex-col items-center">
         {children}
       </div>
-
-      {/* ✨ Optional subtle ambient glow */}
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.05)_0%,transparent_70%)] z-0 pointer-events-none" />
     </section>
   );
 }

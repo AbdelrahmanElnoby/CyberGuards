@@ -2,9 +2,19 @@ import { createContext, useContext, useState, useEffect } from "react";
 
 const AuthContext = createContext(null);
 
+const readStoredUser = () => {
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const AuthProvider = ({ children }) => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [user, setUser] = useState(null);
+  // Read storage on the first render so protected pages don't redirect to /login on refresh.
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem("token"));
+  const [user, setUser] = useState(readStoredUser);
 
   // Function to update state from localStorage
   const updateFromStorage = () => {
@@ -14,7 +24,7 @@ export const AuthProvider = ({ children }) => {
     if (userData) {
       try {
         setUser(JSON.parse(userData));
-      } catch (e) {
+      } catch {
         setUser(null);
       }
     } else {

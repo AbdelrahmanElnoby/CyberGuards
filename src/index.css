@@ -2,9 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Google Font */
-@import url('https://fonts.googleapis.com/css2?family=Encode+Sans+Expanded:wght@400;600&display=swap');
-
 :root {
   --main-color: #2563eb;
   /* Blue */
@@ -15,7 +12,7 @@
   --shadow: rgba(37, 99, 235, 0.2) 0px 2px 4px -1px,
     rgba(37, 99, 235, 0.14) 0px 4px 5px 0px,
     rgba(37, 99, 235, 0.12) 0px 1px 10px 0px;
-  --font-family: 'Encode Sans Expanded', sans-serif;
+  --font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --rating-color: #facc15;
   /* Gold */
   --text-dark: #1e293b;
@@ -27,12 +24,13 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 100px; /* Offset for fixed navbar */
+  scroll-padding-top: 68px; /* Height of the fixed navbar */
   overflow-x: hidden;
 }
 
 body {
   font-family: var(--font-family);
+  background: #0e0e0c;
   color: var(--text-dark);
   min-height: 100vh;
   margin: 0;
@@ -41,6 +39,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+/* Keep browser autofill from painting our dark inputs light blue */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px #0e0e0c inset;
+  caret-color: #fff;
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 /* Custom Scrollbar */
@@ -55,20 +63,19 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #06b6d4, #3b82f6);
+  background: #3a3a35;
   border-radius: 10px;
   border: 2px solid rgba(0, 0, 0, 0.3);
-  transition: background 0.3s ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #0891b2, #2563eb);
+  background: #55554e;
 }
 
 /* Firefox scrollbar */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #06b6d4 rgba(0, 0, 0, 0.3);
+  scrollbar-color: #3a3a35 rgba(0, 0, 0, 0.3);
 }
 
 /* Smooth scroll for all browsers */
@@ -179,7 +186,7 @@ h2 {
 
 /* Better focus styles for accessibility */
 *:focus-visible {
-  outline: 2px solid #06b6d4;
+  outline: 2px solid #e88549;
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -187,7 +194,7 @@ h2 {
 /* Custom scrollbar for chat containers */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #06b6d4 rgba(0, 0, 0, 0.3);
+  scrollbar-color: #3a3a35 rgba(0, 0, 0, 0.3);
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -200,17 +207,11 @@ h2 {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #06b6d4, #3b82f6);
+  background: #3a3a35;
   border-radius: 10px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #0891b2, #2563eb);
+  background: #55554e;
 }
 
-/* Smooth transitions */
-* {
-  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 150ms;
-}
