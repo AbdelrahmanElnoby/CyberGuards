@@ -12,7 +12,7 @@ export const DEMO_MODELS = [
     task: "Check a link",
     ask: "Is this link safe to open?",
     short: "Phishing links",
-    description: "Check whether a link is legitimate, phishing or malware before you open it.",
+    description: "Check whether a link is safe, suspicious or phishing before you open it.",
     icon: Link2,
     accent: "brand",
     Panel: UrlPanel,

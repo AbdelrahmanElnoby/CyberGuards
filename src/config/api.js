@@ -1,5 +1,5 @@
 export const API_BASE_URLS = {
-  URL_DETECTOR: "https://url-detector.skysoft-erb.com",
+  URL_DETECTOR: "https://phishing-detector.skysoft-erb.com",
   AUTH: "https://authtest.skysoft-erb.com",
   CHATBOT: "https://chatbot.skysoft-erb.com/api/chat",
   SPAM_DETECTOR: "https://spam-detector.skysoft-erb.com",
@@ -8,8 +8,8 @@ export const API_BASE_URLS = {
 };
 
 export const API_ENDPOINTS = {
-  // URL Detector
-  URL_PREDICT: `${API_BASE_URLS.URL_DETECTOR}/predict`,
+  // URL Detector (phishing detector v2): POST { url } -> { verdict: "safe" | "suspicious" | "phishing", score, ... }
+  URL_CHECK: `${API_BASE_URLS.URL_DETECTOR}/check`,
 
   // Authentication
   AUTH_LOGIN: `${API_BASE_URLS.AUTH}/api/auth/login`,

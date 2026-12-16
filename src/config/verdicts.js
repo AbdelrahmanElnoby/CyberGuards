@@ -14,6 +14,7 @@ export const MODELS = {
 // Chart colours are deliberately muted: still red / amber / green, but not candy-bright.
 export const VERDICTS = {
   PHISHING: { model: "url", tone: "danger", color: "#cf7272" },
+  SUSPICIOUS: { model: "url", tone: "warning", color: "#d0905e" },
   LEGITIMATE: { model: "url", tone: "safe", color: "#5fae8f" },
   MALWARE: { model: "network", tone: "warning", color: "#cfa456" },
   BENIGN: { model: "network", tone: "safe", color: "#6f9fd0" },

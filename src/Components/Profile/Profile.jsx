@@ -22,7 +22,7 @@ import { ACCENTS, CARD, INPUT, TONES } from "../Common/tones";
 import { MODELS, VERDICT_ORDER, getVerdict } from "../../config/verdicts";
 
 // Links our models flagged stay unclickable and are shown "defanged" so nobody opens them by accident.
-const FLAGGED = ["PHISHING", "MALWARE"];
+const FLAGGED = ["PHISHING", "SUSPICIOUS", "MALWARE"];
 const isWebUrl = (value) => /^https?:\/\//i.test(value || "");
 const defang = (value) => value.replace(/^http/i, "hxxp").replace(/\./g, "[.]");
 

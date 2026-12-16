@@ -12,29 +12,41 @@ const EXAMPLES = [
   "http://secure-account-verify.example.com/login",
 ];
 
+// The API answers "safe" | "suspicious" | "phishing"; we store them under the app's own verdict names
+// (config/verdicts.js) so new scans line up with the existing scan history.
+const API_VERDICTS = {
+  safe: "LEGITIMATE",
+  suspicious: "SUSPICIOUS",
+  phishing: "PHISHING",
+};
+
 const VERDICTS = {
   PHISHING: {
     tone: "danger",
     icon: ShieldAlert,
     text: "This link looks like a phishing page. Don't enter passwords or payment details on it.",
   },
-  MALWARE: {
+  SUSPICIOUS: {
     tone: "warning",
     icon: TriangleAlert,
-    text: "This link may distribute malware. Avoid opening or downloading anything from it.",
+    text: "This link shows some warning signs. Only open it if you trust where it came from, and don't sign in or pay on it.",
+  },
+  LEGITIMATE: {
+    tone: "safe",
+    icon: ShieldCheck,
+    text: "No phishing signals were found for this link.",
   },
 };
 
-const SAFE = {
-  tone: "safe",
-  icon: ShieldCheck,
-  text: "No phishing or malware signals were found for this link.",
-};
+const MAX_URL_LENGTH = 2000;
 
 /** Adds https:// when the user leaves the scheme off; rejects anything that isn't http(s). */
 const normalizeUrl = (value) => {
   const trimmed = value.trim();
   if (!trimmed) return { error: "Enter a URL to check." };
+  if (trimmed.length > MAX_URL_LENGTH) {
+    return { error: `That link is too long. URLs up to ${MAX_URL_LENGTH} characters can be checked.` };
+  }
 
   const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed);
   if (hasScheme && !/^https?:\/\//i.test(trimmed)) {
@@ -70,21 +82,26 @@ export default function UrlPanel() {
 
     setLoading(true);
     try {
-      const res = await axios.post(
-        API_ENDPOINTS.URL_PREDICT,
-        { urls: [target] },
+      const { data } = await axios.post(
+        API_ENDPOINTS.URL_CHECK,
+        { url: target },
         { headers: { "Content-Type": "application/json" }, timeout: 30000 }
       );
 
-      const data = Array.isArray(res.data) ? res.data[0] : res.data;
-      const prediction = String(data?.prediction ?? data?.label ?? "").toUpperCase();
+      const prediction = API_VERDICTS[String(data?.verdict ?? "").toLowerCase()];
       if (!prediction) {
         setError(`The ${SERVICE} returned a response we couldn't read.`);
         return;
       }
 
-      const confidence = data.confidence ?? data.probability ?? data.score;
-      setResult({ url: target, prediction, confidence });
+      setResult({
+        url: target,
+        prediction,
+        score: typeof data.score === "number" ? data.score : null,
+        domain: data.domain || "",
+        allowlisted: data.allowlisted === true,
+        rule: typeof data.rule === "string" && data.rule ? data.rule : "",
+      });
       savePrediction({ url: target, prediction });
     } catch (err) {
       console.error(err);
@@ -94,7 +111,7 @@ export default function UrlPanel() {
     }
   };
 
-  const verdict = result ? VERDICTS[result.prediction] ?? SAFE : null;
+  const verdict = result ? VERDICTS[result.prediction] : null;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -151,14 +168,17 @@ export default function UrlPanel() {
         <div className="space-y-4">
           <VerdictBanner tone={verdict.tone} icon={verdict.icon} title={result.prediction}>
             <p>{verdict.text}</p>
+            {result.allowlisted && (
+              <p className="mt-1 text-white/70">
+                {result.domain ? <span className="font-mono">{result.domain}</span> : "This domain"} is on the
+                detector&apos;s list of trusted domains.
+              </p>
+            )}
+            {result.rule && <p className="mt-1 text-white/70">Matched rule: {result.rule}</p>}
             <p className="mt-2 font-mono text-xs text-white/55 break-all">{result.url}</p>
           </VerdictBanner>
-          {typeof result.confidence === "number" && (
-            <Meter
-              label="Model confidence"
-              value={result.confidence <= 1 ? result.confidence * 100 : result.confidence}
-              tone={verdict.tone}
-            />
+          {result.score !== null && (
+            <Meter label="Phishing score" value={result.score * 100} tone={verdict.tone} />
           )}
           <SavedNote />
         </div>
